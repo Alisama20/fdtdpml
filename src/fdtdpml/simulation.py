@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import operator
 from collections.abc import Callable, Iterator, Sequence
 from typing import Any, Literal, NamedTuple
 
@@ -80,7 +81,7 @@ class Simulation:
         conductivity: ArrayLike = 0.0,
         dt: float | None = None,
     ) -> None:
-        self.shape = (shape,) if isinstance(shape, int) else tuple(shape)
+        self.shape = tuple(operator.index(n) for n in np.atleast_1d(shape))
         ndim = len(self.shape)
         if ndim not in (1, 2) or min(self.shape) < 3:
             raise ValueError(f"shape must have one or two numbers, 3 or more each, got {shape}")

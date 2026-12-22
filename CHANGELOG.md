@@ -2,7 +2,7 @@
 
 This project follows [Semantic Versioning](https://semver.org).
 
-## [Unreleased]
+## [0.2.0] - 2026-12-22
 
 ### Added
 
@@ -30,4 +30,5 @@ This project follows [Semantic Versioning](https://semver.org).
 
 - The classes of the coursework, `FDTD1D` and `FDTD2D`, with the Mur and magnetic ends. They are in the tag [`coursework`](https://github.com/Alisama20/fdtdpml/tree/coursework), with the notebooks.
 
+[0.2.0]: https://github.com/Alisama20/fdtdpml/releases/tag/v0.2.0
 [0.1.0]: https://github.com/Alisama20/fdtdpml/releases/tag/v0.1.0

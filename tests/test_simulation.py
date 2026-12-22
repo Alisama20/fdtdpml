@@ -190,14 +190,16 @@ def test_the_shape_can_be_any_integer(shape):
 def test_one_dimension_has_no_hx():
     simulation = Simulation(10, 1.0)
     assert simulation.hy.shape == (9,)
-    with pytest.raises(AttributeError, match="no hx in one dimension"):
+    with pytest.raises(AttributeError, match="no hx here, only ez, hy"):
         _ = simulation.hx
 
 
 @pytest.mark.parametrize(
     ("options", "message"),
     [
-        ({"shape": (5, 5, 5)}, "one or two numbers"),
+        ({"shape": (5, 5, 5, 5)}, "one to three numbers"),
+        ({"polarization": "ex"}, "polarization must be"),
+        ({"shape": (5, 5, 5), "polarization": "ez"}, "only in one or two dimensions"),
         ({"shape": 2}, "3 or more"),
         ({"spacing": 0.0}, "spacing must be finite and positive"),
         ({"dt": 1.0}, "dt must be positive and at most"),

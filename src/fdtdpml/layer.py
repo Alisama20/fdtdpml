@@ -38,8 +38,10 @@ class Layer:
     kappa
         Largest value of :math:`\kappa`, at the outer end.
     alpha
-        Largest value of :math:`\alpha`, at the inner end. It helps with waves
-        that decay or that last longer than the simulation.
+        Largest value of :math:`\alpha`, at the inner end, in units of the
+        inverse of the length. Below a frequency of :math:`\alpha/2\pi` the layer
+        absorbs little. In three dimensions it lets out the static field of the
+        sources, and 0.05 over the spacing is a good value. Otherwise, zero is.
     """
 
     cells: int = 10
@@ -172,6 +174,8 @@ def design(
     frequencies: Sequence[float] | NDArray[np.float64],
     angles: Sequence[float] | NDArray[np.float64] = (0.0,),
     permittivity: float = 1.0,
+    kappa: float = 1.0,
+    alpha: float = 0.0,
 ) -> Layer:
     """Find the layer that reflects least for a band of frequencies and angles.
 
@@ -189,12 +193,15 @@ def design(
         Frequencies that matter in the simulation.
     angles
         Angles of incidence that matter, in radians.
+    kappa, alpha
+        Those of the :class:`Layer`. They do not change.
     """
     frequency, angle = np.meshgrid(frequencies, angles)
 
     def layer(parameters: NDArray[np.float64]) -> Layer:
         exponent, order = np.clip(parameters, (0.0, 0.0), (100.0, 10.0))
-        return Layer(cells=cells, r0=float(10**-exponent), order=float(order))
+        r0, order = float(10**-exponent), float(order)
+        return Layer(cells=cells, r0=r0, order=order, kappa=kappa, alpha=alpha)
 
     def worst(parameters: NDArray[np.float64]) -> float:
         value = reflection(

@@ -9,20 +9,22 @@ def spectrum(signal, dt, frequencies):
     return np.exp(-2j * np.pi * np.outer(frequencies, times)) @ signal
 
 
-def measured_reflection(layer, frequencies, steps, waveform, *, periodic=(), permittivity=1.0):
+def measured_reflection(layer, frequencies, steps, waveform, *, periodic=(), **options):
     """Reflection in a simulation, against another one where the layer is out of reach.
 
     The left end is also out of reach: nothing comes back from it in time.
     """
     points, line = steps + 50, tuple(slice(None) for _ in periodic)
     boundaries = [("conductor", layer), *["periodic"] * len(periodic)]
-    options = {"spacing": 1.0, "permittivity": permittivity}
+    options["spacing"] = 1.0
     near = Simulation((points, *periodic), boundaries=boundaries, **options)
     boundaries[0] = "conductor"
     far = Simulation((2 * points, *periodic), boundaries=boundaries, dt=near.dt, **options)
+    # The electric field along the layer.
+    component = "ey" if near.main == "hz" else "ez"
     arguments = {
         "sources": [((points - 30, *line), waveform)],
-        "probes": [(points - 1, *(0 for _ in periodic))],
+        "probes": [((points - 1, *(0 for _ in periodic)), component)],
     }
     total = near.run(steps, **arguments)[:, 0]
     incident = far.run(steps, **arguments)[:, 0]
@@ -53,8 +55,8 @@ def test_the_simulation_gives_the_predicted_reflection(layer, steps):
     np.testing.assert_allclose(measured, predicted, rtol=1e-6)
 
 
-@pytest.mark.parametrize("permittivity", [1.0, 1.7])
-def test_the_prediction_holds_at_oblique_incidence(permittivity):
+@pytest.mark.parametrize(("polarization", "permittivity"), [("ez", 1.0), ("ez", 1.7), ("hz", 1.4)])
+def test_the_prediction_holds_at_oblique_incidence(polarization, permittivity):
     # One wavelength fits in the periodic axis, which fixes the angle.
     points, frequencies = 20, np.array([0.08, 0.09])
     layer = Layer(8, r0=1e-5, kappa=2)
@@ -64,7 +66,13 @@ def test_the_prediction_holds_at_oblique_incidence(permittivity):
         return np.exp(-(((t - 160) / 40) ** 2)) * np.sin(2 * np.pi * 0.085 * t) * profile
 
     measured, dt = measured_reflection(
-        layer, frequencies, 1200, waveform, periodic=(points,), permittivity=permittivity
+        layer,
+        frequencies,
+        1200,
+        waveform,
+        periodic=(points,),
+        permittivity=permittivity,
+        polarization=polarization,
     )
     transverse = 2 * np.sin(np.pi / points)
     total = 2 * np.sin(np.pi * frequencies * dt) / dt * np.sqrt(permittivity)

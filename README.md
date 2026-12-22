@@ -1,6 +1,7 @@
 # fdtdpml
 
 [![CI](https://github.com/Alisama20/fdtdpml/actions/workflows/ci.yml/badge.svg)](https://github.com/Alisama20/fdtdpml/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/fdtdpml)](https://pypi.org/project/fdtdpml/)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](pyproject.toml)
 [![License: GPL-2.0](https://img.shields.io/badge/license-GPL--2.0-green)](LICENSE)
 
@@ -20,7 +21,7 @@ It only needs NumPy and SciPy. The tests compare the solver with results known i
 ## Installation
 
 ```bash
-pip install git+https://github.com/Alisama20/fdtdpml
+pip install fdtdpml
 ```
 
 ## Quick start

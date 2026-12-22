@@ -1,149 +1,137 @@
-# FDTD-PML-Absorbing-Boundary-Conditions
+# fdtdpml
 
-FDTD solvers for the 1D and 2D electromagnetic wave equations with **Perfectly Matched Layer (PML)** absorbing boundary conditions. Implements the polynomial conductivity profile (Gedney, 1996) with correct staggered-grid discretisation and full treatment of 2D corner regions. Validates the measured reflection coefficient against the theoretical target $R_0$ as a function of PML width and spatial resolution. Numba JIT-compiled convergence sweeps included.
+[![CI](https://github.com/Alisama20/fdtdpml/actions/workflows/ci.yml/badge.svg)](https://github.com/Alisama20/fdtdpml/actions/workflows/ci.yml)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](pyproject.toml)
+[![License: GPL-2.0](https://img.shields.io/badge/license-GPL--2.0-green)](LICENSE)
 
-## Repository structure
+<img align="right" width="380" alt="The wave of a wire crosses a Luneburg lens and leaves the grid as a beam" src="docs/images/lens.gif">
 
-```
-FDTD-PML-Absorbing-Boundary-Conditions/
-├── notebooks/
-│   ├── PML_FDTD_1D.ipynb          # 1D solver and convergence study (Spanish)
-│   ├── PML_FDTD_1D_EN.ipynb       # English translation
-│   ├── PML_FDTD_2D.ipynb          # 2D solver with corner treatment (Spanish)
-│   └── PML_FDTD_2D_EN.ipynb       # English translation
-├── src/
-│   ├── fdtd1d.py                  # FDTD1D class + transfer-matrix utilities
-│   └── fdtd2d.py                  # FDTD2D class (TM mode)
-├── tests/
-│   ├── conftest.py
-│   ├── test_fdtd1d.py
-│   ├── test_pml.py
-│   └── test_pml2d.py
-├── figures/
-│   ├── pml1d_sigma_profile.png
-│   ├── pml1d_time_domain.png
-│   ├── pml1d_pml_vs_pec.png
-│   ├── pml1d_reflection_vs_width.png
-│   ├── pml1d_reflection_vs_ncells.png
-│   ├── pml2d_field_comparison.png
-│   └── pml2d_sigma_profile.png
-├── .gitattributes
-├── .gitignore
-└── README.md
-```
+A small Python library for electromagnetic waves in one and two dimensions, with finite differences in the time domain (FDTD).
 
----
+- **Absorbing layers.** Waves leave the grid through a convolutional perfectly matched layer (PML).
+- **Known reflection.** One function gives the reflection of a layer at any frequency and angle, and the simulation agrees with it.
+- **Layers designed for your problem.** Another one finds the best layer for a band of frequencies and angles.
+- **Any permittivity and conductivity**, with conductors or periodic ends where you need them.
 
-## Physical model
+It only needs NumPy and SciPy. The tests compare the solver with results known in closed form.
 
-### 1D Maxwell equations in the PML framework
+<br clear="right">
 
-The governing equations for the 1D TM mode (normalised units, $c = 1$):
-
-$$\frac{\partial E_z}{\partial t} = -\frac{1}{\varepsilon_0}\frac{\partial H_y}{\partial x} - \frac{\sigma}{\varepsilon_0} E_z, \qquad \frac{\partial H_y}{\partial t} = -\frac{1}{\mu_0}\frac{\partial E_z}{\partial x} - \frac{\sigma^*}{\mu_0} H_y$$
-
-Inside the PML the electric and magnetic conductivities satisfy $\sigma^* = \sigma \mu_0/\varepsilon_0$ (impedance-matching condition), which makes the PML reflectionless at any frequency and angle of incidence.
-
-### Polynomial conductivity profile
-
-The conductivity grows from zero at the PML interface to $\sigma_{\max}$ at the outer boundary following a polynomial ramp of order $m$:
-
-$$\sigma(\xi) = \sigma_{\max}\left(\frac{\xi}{d}\right)^m, \qquad \sigma_{\max} = \frac{(m+1)\ln(1/R_0)}{2\eta_0\, d}$$
-
-where $\xi$ is the distance from the interface, $d$ is the PML physical thickness, $\eta_0 = \sqrt{\mu_0/\varepsilon_0}$ is the free-space impedance, and $R_0$ is the theoretical reflection coefficient at normal incidence for a wave that traverses the PML twice.
-
-### Yee staggered-grid discretisation (1D)
-
-The leapfrog update equations with PML coefficients are:
-
-$$H_y^{n+\frac{1}{2}}\!\left[i+\tfrac{1}{2}\right] = C_H \cdot H_y^{n-\frac{1}{2}}\!\left[i+\tfrac{1}{2}\right] - \frac{\Delta t}{\mu_0\,\Delta x}\frac{1}{1+f_H}\left(E_z^n[i+1] - E_z^n[i]\right)$$
-
-$$E_z^{n+1}[i] = C_E \cdot E_z^n[i] + \frac{\Delta t}{\varepsilon_0\,\Delta x}\frac{1}{1+f_E}\left(H_y^{n+\frac{1}{2}}\!\left[i+\tfrac{1}{2}\right] - H_y^{n+\frac{1}{2}}\!\left[i-\tfrac{1}{2}\right]\right)$$
-
-where $C_E = (1-f_E)/(1+f_E)$, $f_E = \sigma_E\Delta t/(2\varepsilon_0)$ and analogously for $C_H$.
-
-Crucially, $\sigma_E$ is sampled at integer grid points $i\,\Delta x$ while $\sigma_H$ is sampled at half-integer points $(i+\tfrac{1}{2})\Delta x$ — using the same value for both would introduce a first-order staggering error that dominates the numerical reflection.
-
-#### Conductivity profile and field at observation point — 1D
-
-![1D sigma profile](figures/pml1d_sigma_profile.png)
-
-*Left: polynomial $\sigma(x)$ profile — zero in the physical domain, increasing into the PML. Right: $E_z$ at the observation point; the initial pulse arrives at ≈ 5 ns, any PML reflection would appear later at ≈ 19 ns.*
-
-#### PML vs hard-wall (PEC) boundary — 1D
-
-![PML vs PEC](figures/pml1d_pml_vs_pec.png)
-
-*Comparison of the field time series at the observation point with PML (blue) and without (red, PEC walls). With PML the field decays to the noise floor after the initial pulse; without PML the wave bounces back and forth indefinitely.*
-
----
-
-### 1D convergence: reflection vs PML parameters
-
-#### Reflection vs PML width
-
-![R vs width](figures/pml1d_reflection_vs_width.png)
-
-*Measured reflection coefficient as a function of PML physical width (fixed $\Delta x = 5\,\text{mm}$). Narrow PMLs are poorly resolved and the numerical reflection far exceeds $R_0 = 10^{-6}$ (dashed). Beyond ~200 mm the curve converges to $R_0$.*
-
-#### Reflection vs spatial resolution (fixed width)
-
-![R vs ncells](figures/pml1d_reflection_vs_ncells.png)
-
-*Reflection coefficient vs number of PML cells (fixed $d = 100\,\text{mm}$). As $\Delta x \to 0$ the PML contains more cells and the discretisation error decreases, driving $R \to R_0$. Log–log slope confirms the expected polynomial convergence rate.*
-
----
-
-### 2D TM mode — corner treatment
-
-In 2D the computational domain decomposes into 9 regions. The key insight is that the corner regions require **both** conductivity components:
-
-$$\sigma^{\text{corner}} = \sigma_x + \sigma_y$$
-
-Each field component is assigned the conductivity component that corresponds to its spatial derivative direction:
-
-| Field | Staggered position | Effective conductivity |
-|---|---|---|
-| $E_z[i,j]$ | $(i\Delta x,\, j\Delta y)$ | $\sigma_x + \sigma_y$ |
-| $H_x[i,j]$ | $(i\Delta x,\, (j+\tfrac{1}{2})\Delta y)$ | $\sigma_y$ only |
-| $H_y[i,j]$ | $((i+\tfrac{1}{2})\Delta x,\, j\Delta y)$ | $\sigma_x$ only |
-
-The 2D Courant stability condition is:
-
-$$\Delta t \leq \frac{1}{c\,\sqrt{1/\Delta x^2 + 1/\Delta y^2}}$$
-
-#### 2D field evolution: PML vs PEC
-
-![2D comparison](figures/pml2d_field_comparison.png)
-
-*Six time snapshots (columns) for a Gaussian pulse launched from the centre of a 20 cm × 20 cm domain. Top row: with PML (green dashed lines mark the PML–domain interface) — the wave exits cleanly. Bottom row: without PML (PEC walls) — reflected waves create standing-wave interference patterns that persist indefinitely.*
-
-#### 2D conductivity distribution
-
-![2D sigma](figures/pml2d_sigma_profile.png)
-
-*Left: 2D map of $\sigma(x,y) = \sigma_x + \sigma_y$ — symmetric PML frames with enhanced corners. Right: diagonal cross-section confirming that $\sigma$ reaches $2\sigma_{\max}$ in the corners.*
-
----
-
-## Running the tests
+## Installation
 
 ```bash
-pip install numpy scipy numba pytest
-pytest tests/ -v
+pip install git+https://github.com/Alisama20/fdtdpml
 ```
 
-The test suite checks:
-- PML absorbs left- and right-travelling waves below a 5 % threshold
-- One-sided PML (left PML + PEC right wall)
-- 2D PML absorbs a Gaussian pulse from all directions
-- $\sigma = 0$ inside the physical domain
-- Corners have combined $\sigma > $ individual side values
+## Quick start
 
----
+A wire next to a dielectric plate. By default there is a layer of 10 cells at each end:
 
-## Author
+```python
+import numpy as np
+from fdtdpml import Simulation
+
+permittivity = np.ones((200, 120))
+permittivity[80:100] = 4.0
+
+
+def current(t):
+    return np.exp(-(((t - 2) / 0.5) ** 2)) * np.sin(2 * np.pi * t)
+
+
+simulation = Simulation((200, 120), spacing=0.05, permittivity=permittivity)
+signal = simulation.run(500, sources=[((40, 60), current)], probes=[(150, 60)])
+
+signal[:, 0]  # electric field at the probe after each step
+simulation.ez  # electric field on the grid now
+```
+
+The reflection of a layer, without a simulation:
+
+```python
+from fdtdpml import Layer, design, reflection
+
+grid = {"spacing": 0.05, "dt": simulation.dt}
+abs(reflection(Layer(10), 1.0, np.radians(45), **grid))  # 2.3e-05
+abs(reflection(Layer(10), 1.0, np.radians(80), **grid))  # 7.7e-04
+```
+
+The best layer of 20 cells for these frequencies and angles:
+
+```python
+frequencies, angles = np.linspace(0.5, 2, 7), np.radians([0, 20, 40, 60, 80])
+layer = design(20, frequencies=frequencies, angles=angles, **grid)
+simulation = Simulation((200, 120), spacing=0.05, boundaries=layer)
+```
+
+Each axis can have its own ends, such as `boundaries=[(layer, "conductor"), "periodic"]`. The units are those of the length, with a speed of light of 1. With `spacing` in microns, the time is in microns over the speed of light, and a frequency is the inverse of the wavelength in microns.
+
+## Examples
+
+Each script in [`examples/`](examples) writes the figure shown here. They also need Matplotlib and Pillow.
+
+**Luneburg lens** ([`lens.py`](examples/lens.py)). It turns the wave of a wire into a beam. The error of the layers is 1e-4 of the field of the beam. With conductors at the ends, the echoes hide the beam.
+
+![Field of a wire next to a Luneburg lens, with layers and with conductors at the ends](docs/images/lens.png)
+
+**Reflection of a layer** ([`reflection.py`](examples/reflection.py)). The prediction agrees with the simulation to 0.03 %. A thicker layer only helps if its conductivity changes with it. Up to 80 degrees, the designed layer of 10 cells reflects 7e-5 at most, and the one of 20 cells 1e-7.
+
+![Reflection against the angle, and largest reflection against the number of cells](docs/images/reflection.png)
+
+**Bragg mirror** ([`bragg_mirror.py`](examples/bragg_mirror.py)). One pulse gives the reflection and the transmission at all frequencies. They agree with the exact result to 0.9 % of the power, with 87 cells per wavelength in the material of higher index.
+
+![Refractive index of the mirror, and its reflection and transmission against frequency](docs/images/bragg_mirror.png)
+
+## Validation
+
+| Check | Reference | Agreement |
+|---|---|---|
+| Sheet of current in vacuum | closed form | measured order within 0.05 |
+| Wire in vacuum | Hankel function | 0.5 %, second order |
+| Plate with losses | closed form | 1 %, second order |
+| Mode of a box, 1,000 steps | frequency of the grid | 1e-11 |
+| Energy with a random permittivity, 2,000 steps | conserved | 1e-11 |
+| Reflection of a layer, normal incidence | `reflection` | 1e-6 |
+| Reflection of a layer, 26 to 40 degrees | `reflection` | 1e-5 |
+| `reflection` on a fine grid | closed form | 1e-4 |
+| Wire near a corner, with a dielectric that enters the layer | larger grid | 1e-5 of the field |
+| Field left after 12,000 steps | decays | below 1e-6 |
+
+These are the tolerances of the test suite, which runs on Linux, macOS and Windows.
+
+## How it works
+
+Inside a layer, the derivatives normal to it are divided by a complex number,
+
+```math
+s = \kappa + \frac{\sigma}{\alpha + i\omega}.
+```
+
+A wave decays there without reflection at any frequency and angle, if the space is continuous. On a grid the layer does reflect, because $`\sigma`$ jumps from one point to the next. For one frequency, the equations of the layer are a recurrence with one unknown per point, and `reflection` solves it. The result includes all the errors of the grid, and it takes less than a millisecond.
+
+[`docs/method.md`](docs/method.md) has the derivation, and how to choose the grid and the layer.
+
+## Limitations
+
+- The electric field is along z. The other polarisation and three dimensions are not there. For those, or for materials with dispersion, see [Meep](https://github.com/NanoComp/meep).
+- Curved surfaces follow the grid, unless the permittivity is averaged in each cell.
+- The default layer is not good for waves almost parallel to it. It reflects 2 % at 85 degrees. Use `design` with those angles, or put the ends further away.
+- It uses one core. A step takes 0.3 ms with 200 × 200 points and 2 ms with 500 × 500 on a laptop.
+
+## Contributing
+
+Bug reports and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to set up the project and run the checks.
+
+## Citation
+
+See [CITATION.cff](CITATION.cff), or use "Cite this repository" on GitHub.
+
+## Authors
 
 **A. S. Amari Rabah** and **B. Gómez Peinado**
 
-Developed as part of the coursework for *Computational Methods in Non-Linear Physics* — Master's Degree in Physics and Mathematics - Fisymat, University of Granada, Spain.
+Project began as part of the coursework for *Computational Methods in Non-Linear Physics* — Master's Degree in Physics and Mathematics (Fisymat), University of Granada, Spain. The original notebooks, in Spanish and English, are in the tag [`coursework`](https://github.com/Alisama20/fdtdpml/tree/coursework).
+
+## License
+
+[GPL-2.0](LICENSE)

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "fdtdpml"
-description = "FDTD in one and two dimensions, with absorbing layers whose reflection is known before the simulation"
+description = "FDTD in one, two and three dimensions, with absorbing layers whose reflection is known before the simulation"
 requires-python = ">=3.11"
 license = "GPL-2.0-only"
 license-files = ["LICENSE"]

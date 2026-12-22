@@ -2,6 +2,17 @@
 
 This project follows [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+### Added
+
+- `Simulation` in three dimensions, with the six components of the field (#3).
+- `polarization="hz"` in one and two dimensions, with the magnetic field along z (#3).
+- Permittivity and conductivity as functions of the coordinates, which are averaged in each cell (#7).
+- `Spectrum` and `Power`: the Fourier transform of the field and the power through a plane or out of a box, computed while the simulation runs (#6). `Simulation.current_spectrum` gives the transform of the current of a source.
+- Sources and probes in any component of the field. A source in a magnetic component is a magnetic current.
+- `design` accepts `kappa` and `alpha`.
+
 ## [0.1.0] - 2026-12-22
 
 ### Added

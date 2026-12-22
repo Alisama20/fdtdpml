@@ -18,11 +18,14 @@ WIRE = (CENTER[0] - RADIUS, CENTER[1])
 COLORS = plt.get_cmap("RdBu_r", 31)  # few colors, for a small animation
 
 
-def lens(shape, center):
+def lens(center):
     """Permittivity 2 - (r / R)^2 inside the lens."""
-    x, y = np.indices(shape)
-    r2 = ((x - center[0]) ** 2 + (y - center[1]) ** 2) / RADIUS**2
-    return np.where(r2 < 1, 2 - r2, 1.0)
+
+    def permittivity(x, y):
+        r2 = ((x - center[0]) ** 2 + (y - center[1]) ** 2) / RADIUS**2
+        return np.where(r2 < 1, 2 - r2, 1.0)
+
+    return permittivity
 
 
 def current(t):
@@ -34,7 +37,7 @@ def current(t):
 def frames(boundaries, count, every, pad=0):
     """Field every few steps. A pad moves the ends of the grid away."""
     shape = tuple(n + 2 * pad for n in SHAPE)
-    permittivity = lens(shape, tuple(c + pad for c in CENTER))
+    permittivity = lens([c + pad for c in CENTER])
     simulation = Simulation(shape, 1.0, boundaries=boundaries, permittivity=permittivity)
     source = (WIRE[0] + pad, WIRE[1] + pad)
     window = tuple(slice(pad, pad + n) for n in SHAPE)

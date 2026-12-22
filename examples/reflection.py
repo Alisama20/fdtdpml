@@ -8,7 +8,7 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 
-from fdtdpml import Layer, Simulation, design, reflection
+from fdtdpml import Layer, Simulation, Spectrum, design, reflection
 
 IMAGES = Path(__file__).parents[1] / "docs" / "images"
 DT = 0.95 / np.sqrt(2)
@@ -27,15 +27,15 @@ def measure(layers, points, steps=2600):
         s = (t - 500) / 140
         return np.exp(-(s**2)) * np.sin(2 * np.pi * FREQUENCY * t) * profile
 
-    signals = []
+    values = []
     for size, end in ((1000, "conductor"), *((120, layer) for layer in layers)):
         simulation = Simulation(
             (size, points), 1.0, boundaries=[(absorber, end), "periodic"], dt=DT
         )
-        arguments = {"sources": [((90, slice(None)), current)], "probes": [(119, 0)]}
-        signals.append(simulation.run(steps, **arguments)[:, 0])
-    wave = np.exp(-2j * np.pi * FREQUENCY * DT * np.arange(1, steps + 1))
-    incident, *totals = (wave @ signal for signal in signals)
+        monitor = Spectrum(FREQUENCY, (119, 0))
+        simulation.run(steps, sources=[((90, slice(None)), current)], monitors=[monitor])
+        values.append(monitor.values[0])
+    incident, *totals = values
     angle = np.arcsin(2 * np.sin(np.pi / points) * DT / (2 * np.sin(np.pi * FREQUENCY * DT)))
     return angle, [abs(total / incident - 1) for total in totals]
 

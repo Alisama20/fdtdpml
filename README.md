@@ -7,12 +7,13 @@
 
 <img align="right" width="380" alt="The wave of a wire crosses a Luneburg lens and leaves the grid as a beam" src="docs/images/lens.gif">
 
-A small Python library for electromagnetic waves in one and two dimensions, with finite differences in the time domain (FDTD).
+A small Python library for electromagnetic waves in one, two and three dimensions, with finite differences in the time domain (FDTD).
 
 - **Absorbing layers.** Waves leave the grid through a convolutional perfectly matched layer (PML).
 - **Known reflection.** One function gives the reflection of a layer at any frequency and angle, and the simulation agrees with it.
 - **Layers designed for your problem.** Another one finds the best layer for a band of frequencies and angles.
-- **Any permittivity and conductivity**, with conductors or periodic ends where you need them.
+- **Spectra and power** from one pulse, computed while the simulation runs.
+- **Any permittivity and conductivity**, given as an array or as a function that is averaged in each cell. The ends can also be conductors or periodic.
 
 It only needs NumPy and SciPy. The tests compare the solver with results known in closed form.
 
@@ -32,8 +33,9 @@ A wire next to a dielectric plate. By default there is a layer of 10 cells at ea
 import numpy as np
 from fdtdpml import Simulation
 
-permittivity = np.ones((200, 120))
-permittivity[80:100] = 4.0
+
+def permittivity(x, y):
+    return np.where((x > 4) & (x < 5), 4.0, 1.0)
 
 
 def current(t):
@@ -47,14 +49,29 @@ signal[:, 0]  # electric field at the probe after each step
 simulation.ez  # electric field on the grid now
 ```
 
+In two dimensions the electric field is along z, or in the plane with `polarization="hz"`. With three numbers in the shape, the simulation has the six components. This is the power of a short dipole at two frequencies:
+
+```python
+from fdtdpml import Power
+
+frequencies = np.array([0.5, 1.0])
+simulation = Simulation((30, 30, 30), spacing=0.05)
+box = Power(frequencies, [slice(10, 21)] * 3)
+simulation.run(400, sources=[((15, 15, 15), current, "ex")], monitors=[box])
+
+amplitude = simulation.current_spectrum(current, frequencies, 400, "ex")
+box.values / abs(amplitude) ** 2  # [0.262, 1.058]
+(2 * np.pi * frequencies) ** 2 / (12 * np.pi)  # [0.262, 1.047], the exact power
+```
+
 The reflection of a layer, without a simulation:
 
 ```python
 from fdtdpml import Layer, design, reflection
 
-grid = {"spacing": 0.05, "dt": simulation.dt}
-abs(reflection(Layer(10), 1.0, np.radians(45), **grid))  # 2.3e-05
-abs(reflection(Layer(10), 1.0, np.radians(80), **grid))  # 7.7e-04
+grid = {"spacing": 0.05, "dt": 0.033}
+abs(reflection(Layer(10), 1.0, np.radians(45), **grid))  # 2.2e-05
+abs(reflection(Layer(10), 1.0, np.radians(80), **grid))  # 8.7e-04
 ```
 
 The best layer of 20 cells for these frequencies and angles:
@@ -75,6 +92,14 @@ Each script in [`examples/`](examples) writes the figure shown here. They also n
 
 ![Field of a wire next to a Luneburg lens, with layers and with conductors at the ends](docs/images/lens.png)
 
+**Dipole in front of a mirror** ([`dipole_mirror.py`](examples/dipole_mirror.py)). In three dimensions. The wave that comes back from the mirror changes the power that the dipole radiates. One pulse gives all the heights in wavelengths, within 0.02 of the exact result.
+
+![Field of a dipole normal to a mirror and along it, and radiated power against the height](docs/images/dipole_mirror.png)
+
+**Brewster angle** ([`brewster.py`](examples/brewster.py)). Glass does not reflect a wave at 56 degrees if the electric field is in the plane of the figure. The reflected power agrees with the formulas of Fresnel within 0.01.
+
+![Two beams that hit glass at the Brewster angle, and reflected power against the angle](docs/images/brewster.png)
+
 **Reflection of a layer** ([`reflection.py`](examples/reflection.py)). The prediction agrees with the simulation to 0.03 %. A thicker layer only helps if its conductivity changes with it. Up to 80 degrees, the designed layer of 10 cells reflects 7e-5 at most, and the one of 20 cells 1e-7.
 
 ![Reflection against the angle, and largest reflection against the number of cells](docs/images/reflection.png)
@@ -89,13 +114,19 @@ Each script in [`examples/`](examples) writes the figure shown here. They also n
 |---|---|---|
 | Sheet of current in vacuum | closed form | measured order within 0.05 |
 | Wire in vacuum | Hankel function | 0.5 %, second order |
+| Dipole in vacuum | closed form | 1 %, second order |
+| Power of a sheet, a wire and a dipole | closed form | 3.5 % |
+| The same power through two boxes | equal | 1e-6 |
 | Plate with losses | closed form | 1 %, second order |
-| Mode of a box, 1,000 steps | frequency of the grid | 1e-11 |
-| Energy with a random permittivity, 2,000 steps | conserved | 1e-11 |
+| Plate at an angle, both polarisations | closed form | 4 %, second order |
+| Wire next to a cylinder | exact series | 2 %, order 2 (`"ez"`) and 1.4 (`"hz"`) |
+| Mode of a box in two and three dimensions | frequency of the grid | 1e-10 |
+| Energy with a random permittivity | conserved | 1e-11 |
+| Three dimensions with nothing along z | two dimensions | 1e-14 |
 | Reflection of a layer, normal incidence | `reflection` | 1e-6 |
-| Reflection of a layer, 26 to 40 degrees | `reflection` | 1e-5 |
+| Reflection of a layer at an angle, both polarisations | `reflection` | 1e-5 |
 | `reflection` on a fine grid | closed form | 1e-4 |
-| Wire near a corner, with a dielectric that enters the layer | larger grid | 1e-5 of the field |
+| Source near a corner, with a dielectric that enters the layer | larger grid | 1e-5 of the field, 1e-4 in three dimensions |
 | Field left after 12,000 steps | decays | below 1e-6 |
 
 These are the tolerances of the test suite, which runs on Linux, macOS and Windows.
@@ -114,11 +145,10 @@ A wave decays there without reflection at any frequency and angle, if the space 
 
 ## Limitations
 
-- The electric field is along z. Three dimensions and the other polarisation are planned ([#3](https://github.com/Alisama20/fdtdpml/issues/3)).
 - Materials have no dispersion ([#9](https://github.com/Alisama20/fdtdpml/issues/9)), and the sources are currents at points, without plane waves ([#8](https://github.com/Alisama20/fdtdpml/issues/8)). [Meep](https://github.com/NanoComp/meep) has all of this today.
-- Curved surfaces follow the grid, unless you average the permittivity in each cell ([#7](https://github.com/Alisama20/fdtdpml/issues/7)).
+- If the electric field crosses a curved surface, the error falls with the power 1.4 of the spacing, and not with its square ([#10](https://github.com/Alisama20/fdtdpml/issues/10)).
 - The default layer is not good for waves almost parallel to it. It reflects 2 % at 85 degrees. Use `design` with those angles, or put the ends further away.
-- It uses one core. A step takes 0.3 ms with 200 × 200 points and 2 ms with 500 × 500 on a laptop.
+- It uses one core. A step takes 0.3 ms with 200 × 200 points, 1.5 ms with 500 × 500 and 50 ms with 100 × 100 × 100 on a laptop.
 
 The [milestones](https://github.com/Alisama20/fdtdpml/milestones) show what comes next.
 

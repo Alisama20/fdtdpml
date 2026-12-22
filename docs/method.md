@@ -30,7 +30,7 @@ The scheme is stable if $`\Delta t \le \sqrt{\varepsilon}\,/\sqrt{1/\Delta x^2 +
 
 Along an axis, a wave on the grid is slower than it should be by $`(\pi/N)^2/6`$ at most, with $`N`$ cells per wavelength in the material. That is 0.4 % for 20 cells and 1.6 % for 10. The phase error grows with the distance.
 
-At a surface between two materials, give the point the average permittivity of its cell. The error is then still of second order.
+At a surface between two materials, give the point the average permittivity of its cell. The error is then still of second order. For a metal, give its points a conductivity much larger than $`1/\Delta t`$, such as $`10^8`$. They act as a perfect conductor.
 
 ## Layers
 

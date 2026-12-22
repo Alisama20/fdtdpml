@@ -114,10 +114,13 @@ A wave decays there without reflection at any frequency and angle, if the space 
 
 ## Limitations
 
-- The electric field is along z. The other polarisation and three dimensions are not there. For those, or for materials with dispersion, see [Meep](https://github.com/NanoComp/meep).
-- Curved surfaces follow the grid, unless the permittivity is averaged in each cell.
+- The electric field is along z. Three dimensions and the other polarisation are planned ([#3](https://github.com/Alisama20/fdtdpml/issues/3)).
+- Materials have no dispersion ([#9](https://github.com/Alisama20/fdtdpml/issues/9)), and the sources are currents at points, without plane waves ([#8](https://github.com/Alisama20/fdtdpml/issues/8)). [Meep](https://github.com/NanoComp/meep) has all of this today.
+- Curved surfaces follow the grid, unless you average the permittivity in each cell ([#7](https://github.com/Alisama20/fdtdpml/issues/7)).
 - The default layer is not good for waves almost parallel to it. It reflects 2 % at 85 degrees. Use `design` with those angles, or put the ends further away.
 - It uses one core. A step takes 0.3 ms with 200 × 200 points and 2 ms with 500 × 500 on a laptop.
+
+The [milestones](https://github.com/Alisama20/fdtdpml/milestones) show what comes next.
 
 ## Contributing
 

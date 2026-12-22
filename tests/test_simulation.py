@@ -182,6 +182,11 @@ def test_the_field_keeps_leaving_after_many_steps():
     assert largest[2] < 0.05 * largest[1]
 
 
+@pytest.mark.parametrize("shape", [20, np.int64(20), (20,), np.array([20])])
+def test_the_shape_can_be_any_integer(shape):
+    assert Simulation(shape, 1.0).ez.shape == (20,)
+
+
 def test_one_dimension_has_no_hx():
     simulation = Simulation(10, 1.0)
     assert simulation.hy.shape == (9,)
